@@ -1,0 +1,696 @@
+Practical No: 1
+Aim: Setting Up Hadoop Cluster and Basic Operations
+
+1. Install and configure a Hadoop cluster on a local or cloud environment.
+
+Step 1: Install Java 8 (Crucial Requirement)
+1. Download jdk:
+o Open a web browser.
+o Go to the link [https://www.oracle.com/java/technologies/javase/javase8-archive-downloads.html]
+o Scrolling down and select [jdk-8u202-windows-x64.exe]
+o Click Download Button
+o Sing in to oracle box appeared
+o If you have don’t oracle account (first create oracle account)
+o Then sign in to oracle
+o Fill Username or email
+o Click on Next button
+o Once create account again click on download button
+o Save the File
+
+2. Run the installer:
+o Open the downloaded .exe file.
+o Click Yes if Windows asks for permission.
+o The Java Setup window will appear.
+o Click Next.
+3. Choose installation location (Important):
+o By default, Java installs in: [C:\Program Files\Java\...]
+This path contains a space (Program Files). Hadoop may face problems with spaces, so change the location.
+o Recommended folder: [C:\Java\jdk1.8.0_xx]
+Create the folder:
+o Open This PC
+o C: drive.
+o Create a new folder named Java.
+
+
+3.Set the path
+In the installer:
+o Click Change…
+o Select C:\Java
+o In the folder name box, type like: jdk1.8.0_202
+o Click OK
+o Click Next
+o Java will now install in the new location.
+o After completed installation click on close button
+ 
+Step 2: Download Hadoop:
+o Open any web browser (Chrome, Edge, etc.).
+o Go to the official Apache Hadoop releases page: https://hadoop.apache.org/releases.html
+o Click the link for Binary download.
+o Download the file named similar to: hadoop-3.3.6.tar.gz
+o Wait until the download is completed.
+
+Step 3. Extract the downloaded file
+o Go to the official Apache Hadoop releases page.
+o Download a stable binary release (e.g., Hadoop 3.3.6 tar.gz file).
+o Extract the downloaded file using a tool like 7-Zip or WinRAR.
+o Move the extracted folder directly to your C: drive so the path is clean, e.g., C:\hadoop.
+o After extraction, your folder may look like: C:\hadoop\hadoop-3.3.6
+
+Step 4: Set Environment Variables
+Windows needs to know where Java and Hadoop live.
+o Open Windows Search and type "Edit the system Environment Variables
+o Click the Environment Variables button.
+o Under System variables, click New:
+o Variable name: JAVA_HOME
+o Variable value: C:\Java\jdk1.8.0_xx (your exact Java path)
+o Ok
+o Again, under System variables:
+o Click New
+o Variable name: HADOOP_HOME
+o Variable value: C:\hadoop
+
+Step 5: Add Java and Hadoop to Path:
+Now we need to tell Windows where the Java and Hadoop commands are located.
+o Under System variables:
+o Find Path.
+o Select Path.
+o Click Edit...
+o A new window will appear.
+o Click New.
+o Add new entries:
+o %JAVA_HOME%\bin
+o %HADOOP_HOME%\bin
+o %HADOOP_HOME%\sbin
+o Ok
+
+Step 6: Configure Hadoop XML Files:
+You need to edit 4 XML files inside the Hadoop folder:
+   C:\hadoop\etc\hadoop
+The four files are:
+1. core-site.xml
+2. hdfs-site.xml
+3. mapred-site.xml
+4. yarn-site.xml
+5. Configure hadoop-env.cmd:
+
+o Go to C:\hadoop\etc\hadoop
+o Right-click hadoop-env.cmd.
+o Open with Notepad
+o Find: set JAVA_HOME=%JAVA_HOME%
+o Change the Java path:
+o set JAVA_HOME= C:\Java\jdk1.8.0_202
+o Save the file
+
+Step 7: Install winutils.exe and Hadoop.dll:
+We need to put these two files in the Hadoop bin folder:
+* winutils.exe
+* hadoop.dll
+
+Step 8: Format and Start:
+o Open Command Prompt as Administrator.
+o Format Hadoop (Run this command only once when setting up Hadoop for the first time!)
+* hdfs namenode -format
+
+o Once formatting is successful, start the Hadoop daemons
+* start-dfs.cmd
+* start-yarn.cmd
+You can verify everything is working by opening your browser and going to http://localhost:9870 to see the Hadoop dashboard
+
+2. Perform basic operations in Hadoop, such as file system operations, data uploading, and downloading.
+
+Step 1: Write the Java Program
+o Open C: Drive and create a new folders named:
+    C:\HadoopPracticals\WordCount
+o Open the WordCount folder
+o Right-click New Text Document.
+o Rename it to:
+    WordCount.java
+o Open the file in Notepad.
+o Add the WordCount code:
+
+import java.io.IOException;
+import java.util.StringTokenizer;
+
+import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.Path;
+import org.apache.hadoop.io.IntWritable;
+import org.apache.hadoop.io.Text;
+import org.apache.hadoop.mapreduce.Job;
+import org.apache.hadoop.mapreduce.Mapper;
+import org.apache.hadoop.mapreduce.Reducer;
+import org.apache.hadoop.mapreduce.lib.input.FileInputFormat;
+import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat;
+
+public class WordCount {
+
+    public static class TokenizerMapper
+            extends Mapper<Object, Text, Text, IntWritable> {
+
+        private final static IntWritable one = new IntWritable(1);
+        private Text word = new Text();
+
+        public void map(Object key, Text value, Context context)
+                throws IOException, InterruptedException {
+
+            StringTokenizer words =
+                    new StringTokenizer(value.toString());
+
+            while (words.hasMoreTokens()) {
+                word.set(words.nextToken());
+                context.write(word, one);
+            }
+        }
+    }
+
+    public static class IntSumReducer
+            extends Reducer<Text, IntWritable, Text, IntWritable> {
+
+        private IntWritable result = new IntWritable();
+
+        public void reduce(Text key, Iterable<IntWritable> values,
+                           Context context)
+                throws IOException, InterruptedException {
+
+            int sum = 0;
+
+            for (IntWritable value : values) {
+                sum += value.get();
+            }
+
+            result.set(sum);
+            context.write(key, result);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+
+        Configuration conf = new Configuration();
+
+        Job job = Job.getInstance(conf, "word count");
+
+        job.setJarByClass(WordCount.class);
+        job.setMapperClass(TokenizerMapper.class);
+        job.setCombinerClass(IntSumReducer.class);
+        job.setReducerClass(IntSumReducer.class);
+
+        job.setOutputKeyClass(Text.class);
+        job.setOutputValueClass(IntWritable.class);
+
+        FileInputFormat.addInputPath(job, new Path(args[0]));
+        FileOutputFormat.setOutputPath(job, new Path(args[1]));
+
+        System.exit(job.waitForCompletion(true) ? 0 : 1);
+    }
+}
+
+
+
+Step 2: Compile the Program and Create JAR File
+o Open Command Prompt as Administrator.
+o Go to your WordCount folder:
+   cd C:\HadoopPracticals\WordCount
+
+o Set a temporary Hadoop classpath so Java can find the Hadoop libraries.
+   FOR /F "delims=" %I IN ('hadoop classpath') DO set HADOOP_CP=%I
+
+o Compile the Java program
+   javac -cp "%HADOOP_CP%" WordCount.java
+
+o Package the compiled .class files into a JAR file named wc.jar:
+   jar -cvf wc.jar *.class
+
+This creates a file named wc.jar in your WordCount folder.
+
+Step 3: Prepare Input Data in HDFS
+MapReduce gets the input data from HDFS. So, first we create a text file and upload it to HDFS.
+o Open this folder:
+* C:\HadoopPracticals\WordCount
+
+o Create a text file named
+* input.txt
+
+o Write some sample text in input.txt file, for example:
+   hello hadoop hello world big data
+
+o Open Command Prompt and create an input folder in HDFS:
+   hdfs dfs -mkdir /input
+
+o Upload input.txt to HDFS:
+   hdfs dfs -put input.txt /input/
+
+Step 4: Execute the MapReduce Job:
+In this step, we run our WordCount program on the input data stored in HDFS.
+o Run the following command. 
+   hadoop jar wc.jar WordCount /input /output
+You will see a lot of text scrolling by as the JobTracker assigns the Map and Reduce tasks. Look for the line that says map 100% reduce 100% to know it finished successfully.
+
+Step 5: View the Results
+o Open Command Prompt and type:
+   hdfs dfs -ls /output
+   hdfs dfs -cat /output/part-r-00000
+If you can see words with their counts, your MapReduce WordCount Practical 1 is successfully completed.
+
+
+
+
+Practical No: 03
+Aim: Interactive Data Analysis with PySpark
+* Set up PySpark environment and connect to a Spark cluster.
+* Perform interactive data analysis using PySpark and Spark SQL.
+
+Step 1: Create a New Colab Notebook:
+
+Step 2: Install PySpark:
+  ! pip install pyspark
+
+Step 3: Initialize the Spark Session:
+from pyspark.sql import SparkSession
+# Create a SparkSession
+spark = SparkSession.builder \
+        .appName("Colab_Interactive_Analysis") \
+        .master("local[*]") \
+        .getOrCreate()
+# Extract the SparkContext from the session for RDD operations
+sc = spark.sparkContext
+print(f"Spark version: {spark.version}")
+
+
+Step 4: Perform Operations with RDDs:
+Let’s test Sparks fundamental data structure, the RDD, by performing distributed transformations and actions.
+o Paste the following initialization code:
+
+# 1. Create a list of numbers
+data = [15, 30, 45, 60, 75]
+
+# 2. Distribute the data across the Spark cluster (create RDD)
+rdd = sc.parallelize(data)
+
+# 3. Transformation: Subtract 5 from each number
+transformed_rdd = rdd.map(lambda x: x - 5)
+
+# 4. Action: Bring the data back to the driver and print
+print("Transformed Data:", transformed_rdd.collect())
+
+# 5. Action: Aggregate the data to find the maximum value
+max_val = rdd.reduce(lambda a, b: a if a > b else b)
+
+print("Maximum Value:", max_val)
+
+
+Step 5: Perform Interactive Data Analysis with Spark SQL:
+Querying structured data with SQLsyntax. Spark SQL allows you to analyze structured data using standard database queries.
+o Add a new code cell and paste the following to create a DataFrame and run SQL:
+
+# 1. Create structured data (Rows of Student Name, Subject, and Score)
+students = [
+    ("Aarav", "Math", 85),
+    ("Priya", "Science", 92),
+    ("Rohan", "Math", 78),
+    ("Sanya", "Science", 95)]
+
+# 2. Convert to a DataFrame
+df = spark.createDataFrame(
+    students,
+    ["StudentName", "Subject", "Score"])
+
+# 3. Show the schema and initial data
+print("Dataset Schema:")
+df.printSchema()
+
+print("Initial Data:")
+df.show()
+
+# 4. Register the DataFrame as a temporary SQL table
+df.createOrReplaceTempView("student_scores")
+
+# 5. Execute an SQL query to find Science students scoring above 90
+print("Top Science Students:")
+sql_results = spark.sql("""
+    SELECT StudentName, Score
+    FROM student_scores
+    WHERE Subject = 'Science' AND Score > 90
+    ORDER BY Score DESC
+""")
+
+# 6. Display the SQL results
+sql_results.show()
+
+
+Step 6: Stop the Spark Session:
+spark.stop()
+print("Spark session successfully closed.")
+
+
+Practical No: 04
+Aim: Spark DataFrames and ETL Operations:
+
+Step 1: Create a New Colab Notebook:
+
+Step 2: Install PySpark:
+    !pip install pyspark
+
+Step 3: Initialize the SparkSession:
+from pyspark.sql import SparkSession
+
+from pyspark.sql.functions import (
+    col, when, lit, round, avg, sum, count,
+    to_date, upper, trim
+)
+
+spark = SparkSession.builder \
+    .appName("Spark_DataFrame_ETL") \
+    .master("local[*]") \
+    .getOrCreate()
+
+print("SparkSession successfully initialized.")
+
+
+Step 4: Extract — Create and read raw data:
+* Step 4.1: Create the CSV file:
+
+raw_data = """txn_id,customer_name,category,unit_price,quantity,order_date
+TXN1001, alice smith ,Electronics,250.50,2,2026-01-10
+TXN1002,Bob Jones,Home,45.00,1,2026-01-11
+TXN1003,Charlie Brown,ELECTRONICS,,3,2026-01-12
+TXN1004,David Clark,Books,15.20,5,2026-01-12
+TXN1005, alice smith ,Electronics,250.50,2,2026-01-10
+TXN1006,Eve Adams,home,120.00,,2026-01-13
+TXN1007,Frank White,Toys,-10.00,1,2026-01-14
+TXN1008,,Books,12.50,2,2026-01-15
+"""
+
+with open("raw_sales.csv", "w") as f:
+    f.write(raw_data)
+
+print("Raw CSV file created successfully.")
+
+
+* Step 4.2: Read the CSV file into Spark:
+
+df_raw = spark.read.csv(
+    "raw_sales.csv",
+    header=True,
+    inferSchema=True)
+
+print("Extracted Raw Schema:")
+df_raw.printSchema()
+
+print("Raw Data Preview:")
+df_raw.show(truncate=False)
+
+
+Step 5: Transform — Clean the data:
+# 1. Deduplicate identical rows
+df_dedup = df_raw.dropDuplicates(["txn_id"])
+
+# 2. Drop records missing mandatory identifiers (e.g., customer_name)
+df_cleaned_id = df_dedup.dropna(subset=["customer_name"])
+
+# 3. Standardize text columns: trim spaces and uppercase categories
+df_standardized = df_cleaned_id \
+    .withColumn("customer_name", trim(col("customer_name"))) \
+    .withColumn("category", upper(trim(col("category"))))
+
+# 4. Filter out erroneous data (e.g., negative prices)
+df_valid_price = df_standardized.filter(col("unit_price") > 0)
+
+# 5. Impute missing numerical fields: default missing quantity to 1
+df_imputed = df_valid_price.fillna({"quantity": 1})
+
+# 6. Parse and cast order_date explicitly to DateType
+df_cleaned = df_imputed.withColumn("order_date", to_date(col("order_date"), "yyyy-MM-dd"))
+
+print(f"Record count after cleaning: {df_cleaned.count()}")
+df_cleaned.show(truncate=False)
+
+
+Step 6: Transform — Business Logic and Computations:
+# 1. Calculate Gross Total: unit_price * quantity
+df_enriched = df_cleaned.withColumn(
+    "gross_amount", round(col("unit_price") * col("quantity"), 2))
+
+# 2. Add dynamic business logic: Apply 10% discount for orders >= $100
+df_enriched = df_enriched.withColumn(
+    "discount_applied",
+    when(col("gross_amount") >= 100.0, round(col("gross_amount") * 0.10, 2))
+    .otherwise(lit(0.0)))
+
+# 3. Calculate Net Revenue
+df_enriched = df_enriched.withColumn(
+    "net_amount", round(col("gross_amount") - col("discount_applied"), 2))
+
+# 4. Categorize order priority based on basket value
+df_final_transformed = df_enriched.withColumn(
+    "order_tier",
+    when(col("net_amount") >= 300.0, "High Value")
+    .when(col("net_amount") >= 50.0, "Medium Value")
+    .otherwise("Low Value"))
+
+print("Transformed & Enriched Orders:")
+df_final_transformed.select(
+    "txn_id", "customer_name", "category", "gross_amount", "net_amount", "order_tier"
+).show()
+
+
+Step 7: Transform — Data Aggregation:
+category_summary = df_final_transformed.groupBy("category").agg(
+    count("txn_id").alias("total_transactions"),
+    sum("quantity").alias("units_sold"),
+    round(sum("net_amount"), 2).alias("total_net_revenue"),
+    round(avg("net_amount"), 2).alias("avg_order_value")
+).orderBy(col("total_net_revenue").desc())
+
+print("Category Aggregation Summary:")
+category_summary.show()
+
+Step 8: Load — Export Cleaned Data to Parquet and CSV:
+# 1. Save detailed enriched data in Parquet format (partitioned by category)
+df_final_transformed.write \
+    .mode("overwrite") \
+    .partitionBy("category") \
+    .parquet("output/enriched_sales_parquet")
+
+# 2. Save aggregate results as a single coalesced CSV file
+category_summary.coalesce(1).write \
+    .mode("overwrite") \
+    .option("header", "true") \
+    .csv("output/category_summary_csv")
+
+print("ETL Load phase complete. Output written to 'output/' directory.")
+
+Step 9: Validate Exported Data:
+# Load back the partitioned Parquet files directly
+df_persisted = spark.read.parquet("output/enriched_sales_parquet")
+
+print("Persisted Data Verification Schema:")
+df_persisted.printSchema()
+
+print("Persisted Records:")
+df_persisted.select("txn_id", "category", "net_amount", "order_tier").show()
+
+# Free resources
+spark.stop()
+print("SparkSession stopped.")
+
+
+
+
+Practical No: 05
+Aim: Spark Machine Learning with MLlib:
+
+Step 1: Install PySpark:
+pip install pyspark
+
+Step 2: Initialize SparkSession:
+from pyspark.sql import SparkSession
+
+# Initialize SparkSession for Machine Learning
+spark = SparkSession.builder \
+    .appName("Spark_MLlib_Tasks") \
+    .master("local[*]") \
+    .getOrCreate()
+print("SparkSession successfully initialized for MLlib.")
+
+Step 3: Understand Feature Assembly:
+from pyspark.ml.feature import VectorAssembler
+
+# Create a small sample dataset
+sample_data = [(1, 22, 40000), (3, 25, 60000), (5, 28, 80000)]
+df_sample = spark.createDataFrame(sample_data, ["Experience", "Age", "Salary"])
+
+# Combine Experience and Age into a single 'features' vector
+assembler = VectorAssembler(inputCols=["Experience", "Age"], outputCol="features")
+df_assembled = assembler.transform(df_sample)
+
+print("Notice the new 'features' column:")
+df_assembled.show(truncate=False)
+
+Step 4: Algorithm 1: Linear Regression:
+from pyspark.ml.regression import LinearRegression
+# 1. Create Training Data
+reg_data = [
+    (1.0, 60.0, 45000.0), (2.0, 70.0, 50000.0),
+    (3.0, 75.0, 60000.0), (5.0, 80.0, 80000.0),
+    (8.0, 90.0, 110000.0), (10.0, 95.0, 135000.0)]
+df_reg = spark.createDataFrame(reg_data, ["Experience_Yrs", "Performance_Score", "Salary"])
+
+# 2. Assemble Features
+reg_assembler = VectorAssembler(
+    inputCols=["Experience_Yrs", "Performance_Score"],
+    outputCol="features")
+df_reg_features = reg_assembler.transform(df_reg)
+
+# 3. Train the Linear Regression Model
+# featuresCol contains the inputs, labelCol contains the target we want to predict
+lr = LinearRegression(featuresCol="features", labelCol="Salary")
+lr_model = lr.fit(df_reg_features)
+
+# 4. Evaluate the Model
+print(f"Model Coefficients (Weights): {lr_model.coefficients}")
+print(f"Model Intercept: {lr_model.intercept}")
+print(f"Model R-Squared (Accuracy): {lr_model.summary.r2}")
+
+# 5. Make Predictions on the same dataset to see how close it got
+predictions = lr_model.transform(df_reg_features)
+predictions.select("Experience_Yrs", "Salary", "prediction").show()
+
+
+Step 5: Algorithm 2: Classification (Logistic Regression):
+from pyspark.ml.classification import LogisticRegression
+# 1. Create Classification Data (1 = Churned, 0 = Stayed)
+class_data = [
+    (22, 20.0, 1), (25, 25.0, 1), (45, 80.0, 0),
+    (50, 100.0, 0), (23, 15.0, 1), (40, 85.0, 0)]
+df_class = spark.createDataFrame(class_data, ["Age", "Monthly_Spend", "Churn"])
+
+# 2. Assemble Features
+class_assembler = VectorAssembler(inputCols=["Age", "Monthly_Spend"], outputCol="features")
+df_class_features = class_assembler.transform(df_class)
+
+# 3. Split data into Training (80%) and Testing (20%) sets
+train_data, test_data = df_class_features.randomSplit([0.8, 0.2], seed=42)
+
+# 4. Train the Logistic Regression Model
+log_reg = LogisticRegression(featuresCol="features", labelCol="Churn")
+log_reg_model = log_reg.fit(train_data)
+
+# 5. Predict on Test Data
+test_predictions = log_reg_model.transform(test_data)
+print("Classification Predictions:")
+test_predictions.select("Age", "Monthly_Spend", "Churn", "prediction", "probability").show()
+
+
+Step 6: Algorithm 3: K-Means Clustering:
+from pyspark.ml.clustering import KMeans
+# 1. Create Unlabeled Data (Income in $k, Spending Score 1-100)
+cluster_data = [
+    (15.0, 39.0), (15.0, 81.0), (16.0, 6.0), (16.0, 77.0),  # Low income group
+    (80.0, 85.0), (85.0, 90.0), (90.0, 80.0), (88.0, 88.0), # High income, high spend
+    (85.0, 10.0), (90.0, 15.0), (88.0, 12.0), (95.0, 10.0)]  # High income, low spend]
+df_cluster = spark.createDataFrame(cluster_data, ["Annual_Income", "Spending_Score"])
+
+# 2. Assemble Features
+cluster_assembler = VectorAssembler(inputCols=["Annual_Income", "Spending_Score"], outputCol="features")
+df_cluster_features = cluster_assembler.transform(df_cluster)
+
+# 3. Train K-Means Model (Asking for k=3 groups)
+kmeans = KMeans(featuresCol="features", k=3, seed=1)
+kmeans_model = kmeans.fit(df_cluster_features)
+
+# 4. View the Cluster Centers (The "average" customer of each group)
+centers = kmeans_model.clusterCenters()
+print("Cluster Centers (Income, Spending Score):")
+for center in centers:
+    print(center)
+
+# 5. Assign each original row to a cluster
+segmented_customers = kmeans_model.transform(df_cluster_features)
+print("\nCustomer Segmentation Results:")
+segmented_customers.select("Annual_Income", "Spending_Score", "prediction").show()
+
+# 6. Stop Spark session
+spark.stop()
+
+
+
+
+Practical No: 06
+Aim: Distributed Data Processing with Apache Pig:
+
+Step 1: Install and Configure Apache Pig:
+import os
+import shutil
+
+# Find the installed Java location
+java_path = shutil.which("java")
+
+# Set JAVA_HOME
+os.environ["JAVA_HOME"] = os.path.dirname(
+    os.path.dirname(os.path.realpath(java_path)))
+
+# Add Java to PATH
+os.environ["PATH"] = os.environ["JAVA_HOME"] + "/bin:" + os.environ["PATH"]
+
+# Display Java path
+print("JAVA_HOME =", os.environ["JAVA_HOME"])
+
+# Check Java version
+!java -version
+
+
+Step 2: Create a Sample Dataset:
+raw_data = """1,Alice,New York,Electronics,500.50
+2,Bob,London,Clothing,45.00
+3,Charlie,New York,Electronics,1200.00
+4,David,Tokyo,Home,300.00
+5,Eve,London,Electronics,800.00
+6,Frank,Tokyo,Clothing,55.50
+7,Grace,New York,Home,150.00
+8,Heidi,London,Electronics,50.00"""
+
+with open("sales_data.csv", "w") as file:
+    file.write(raw_data)
+    
+print("sales_data.csv created successfully.")
+
+
+Step 3: Write the Pig Latin Script:
+pig_script = """
+-- 1. LOAD: Read the CSV file and define the schema
+raw_sales = LOAD 'sales_data.csv' USING PigStorage(',') 
+            AS (tx_id:int, customer:chararray, city:chararray, category:chararray, amount:float);
+
+-- 2. FILTER: Keep only transactions strictly greater than $100
+high_value_sales = FILTER raw_sales BY amount > 100.0;
+
+-- 3. GROUP: Group the data by the 'category' column
+-- This creates a structure like: (Electronics, {(1,Alice...), (3,Charlie...), (5,Eve...)})
+grouped_by_category = GROUP high_value_sales BY category;
+
+-- 4. FOREACH GENERATE: Iterate through the groups to calculate the total sum
+-- 'group' is a reserved keyword in Pig that refers to the column you grouped by
+category_revenue = FOREACH grouped_by_category GENERATE group AS category, SUM(high_value_sales.amount) AS total_revenue;
+
+-- 5. STORE: Save the final aggregated results back to the file system
+STORE category_revenue INTO 'output_revenue' USING PigStorage(',');
+"""
+
+with open("analytics.pig", "w") as file:
+    file.write(pig_script) 
+print("analytics.pig created successfully.")
+
+
+Step 4: Run the Pig Script in Local Mode:
+# Remove the output directory if it already exists from a previous run
+!rm -rf output_revenue
+
+# Execute Pig in local mode
+!pig -x local analytics.pig
+
+
+Step 5: View the Aggregated Output:
+print("Files generated by Pig:")
+!ls output_revenue
+
+print("\n--- Final Aggregated Results ---")
+!cat output_revenue/part-r-00000
